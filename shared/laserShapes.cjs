@@ -68,15 +68,22 @@ const LASER_SHAPES = [
     'phyllochaos',
     // "can you generate horse run animation in laser deck" (the REA show): a galloping horse, one outline, a stride a beat.
     'horse',
+    // 2026-12-20: "lines scene is good my setup is very abstarct i need more stuff [like] that … and also can u write scene
+    // of phyllotaxis that much small but starss": roses drawn in straight lines (a new one every two beats), a
+    // spirograph, plucked strings, a polygon stepping through its stars, and the phyllotaxis in small stars.
+    'rose', 'spiro', 'string', 'orbit', 'phyllostars',
+    // The same evening: "i want scanning scenen like in movies like dots scann": a row of dots sweeping down and up, a
+    // grid of dots with a scan line passing through it, and a row and a column of dots crossing.
+    'dotscan', 'scangrid', 'dotcross',
 ]
 // The shapes made of small marks. Below MARK_MIN_SIZE their smallest mark is inside the engine's still-beam window
 // (0.6°, about 0.032 of the field: laserEngine.js), and when every lit mark is, the frame is dots only: the engine blanks
 // the cube until the picture grows again (laser.test.js). Every other shape stays a stroke down to size 0.05.
-const MARK_SHAPES = ['sparkle', 'twinkle', 'spots', 'morse', 'rain', 'dust', 'lava']
+const MARK_SHAPES = ['sparkle', 'twinkle', 'spots', 'morse', 'rain', 'dust', 'lava', 'phyllostars']
 const MARK_MIN_SIZE = 0.15
 // The shapes drawn as true point dots, the beam resting on a spot (2026-11-07, phyllotaxis). The engine lets them play
 // only with laser.json `"dots": true` (laserEngine.js DOTS_MAX_SHARE); without it every frame of theirs is a still beam.
-const DOT_SHAPES = ['phyllotaxis', 'phyllochaos']
+const DOT_SHAPES = ['phyllotaxis', 'phyllochaos', 'dotscan', 'scangrid', 'dotcross']
 // A shape name may be a comma list ('galaxy,sunflower,noisy,grid'): with `cycle` seconds each shape plays in turn,
 // the way TD's switch1 steps through its four scenes on a slow oscillator.
 const shapeListOf = (shape) => String(shape ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean)
@@ -586,6 +593,119 @@ const horsePath = (p) => {
         ...rump, ...horseCurve(tailUp, 4).slice(1), ...horseCurve(tailDown, 4).slice(1),
     ].map(([x, y]) => [clamp(x, -1, 1), clamp(y, -1, 1)])
 }
+
+// 2026-12-20, the owner: "lines scene is good my setup is very abstarct i need more stuff [like] that" (she was playing
+// Phyllotaxis lines) "and also can u write scene of phyllotaxis that much small but starss". Four abstract line scenes
+// and the phyllotaxis drawn in stars.
+// A triangle 0 → 1 → 0 over `period` beats, for the slow sweeps below.
+const triOf = (beat, period) => {
+    const phase = (((beat / period) % 1) + 1) % 1
+    return phase < 0.5 ? 2 * phase : 2 - 2 * phase
+}
+// The fewest field widths between two points of a line on the wall. The frame's points are kept to 4 decimals
+// (laserFrame.cjs), so closer points land on a staircase, every stair a corner the guards hold: a string at size 0.05
+// with 1992 points went out as 5916, past the real cube's 2333 (frame-too-long). So these shapes take at most one point
+// per LINE_LEAST_STEP of their line (once sized), as horse caps its points.
+// And never more than LINE_MOST_POINTS, as horse keeps HORSE_MOST: with full Displace + Wobble, which bend and break the
+// lines, 1992 points came to 2324–2564 a pass, past or at the real cube's 2333 (at 1300: 2227 at most, rose).
+const LINE_LEAST_STEP = 0.0006
+const LINE_MOST_POINTS = 1300
+const pointsFor = (n, paths, size) => clamp(Math.round((paths.reduce((sum, p) => sum + lengthOf(p), 0) * size) / LINE_LEAST_STEP), MIN_POINTS, Math.min(n, LINE_MOST_POINTS))
+// Rose (Maurer roses): V points on the rose r = sin(K·θ), at θ = j·i/V of a turn (i = 0 … V), joined in order by
+// straight lines, the way phyllolines joins its seeds. j = 1 traces the rose itself, petal by petal; a bigger j jumps
+// round the rose and draws a star of chords over it. Each figure is held ROSE_HOLD beats and cut to the next on the beat,
+// no blend (a blend through the middle crumpled every figure towards the centre). ROSE_FIGURES are the j that
+// draw a clean, symmetric figure, by petals K = Copies (2 the default, to 5), each with its V; the j left out fold into
+// a small ring round the centre (a dot at a small size) or a muddle. A point never sits on the centre itself: r keeps
+// ROSE_HOLE out from it (the lines still cross it), else the corners there pile the guards' holds onto one spot (the
+// dwell rule); at a small size the hole keeps ROSE_HOLE_FIELD of the field (a figure 0.1 across is only three still-beam
+// windows wide, and every line crosses the middle one: at size 0.05 it held 59 % there). A figure longer than ROSE_MOST
+// field widths of line (once sized) is drawn smaller, whole.
+const ROSE_FIGURES = {
+    2: { v: 24, j: [1, 2, 3, 10, 7] },
+    3: { v: 24, j: [1, 2, 10, 5, 3, 7] },
+    4: { v: 36, j: [1, 13, 2, 10] },
+    5: { v: 40, j: [1, 13, 7, 11] },
+}
+const ROSE_PETALS = 2
+const ROSE_HOLD = 2
+const ROSE_HOLE = 0.12
+const ROSE_HOLE_FIELD = 0.02
+const ROSE_MOST = 22
+const roseFigure = (k, v, j, hole = ROSE_HOLE) => Array.from({ length: v + 1 }, (_, i) => {
+    const th = (TAU * j * i) / v
+    const s = Math.sin(k * th)
+    const r = (s < 0 ? -hole : hole) + (1 - hole) * s
+    return [Math.cos(th) * r, Math.sin(th) * r]
+})
+// Spiro (a spirograph's hypotrochoid): a wheel of radius 1/K rolling inside the circle, K = Copies (SPIRO_LOBES), its pen
+// SPIRO_PEN × the wheel's radius out from the wheel's centre. The pen goes out and back over SPIRO_SWEEP beats: a circle,
+// then K soft lobes, then at 1 a star of K cusps, then the cusps open into loops. One closed line, fitted to the circle.
+const SPIRO_LOBES = 5
+const SPIRO_SWEEP = 32
+const SPIRO_PEN = 2.4
+// String: Copies strings (STRING_COUNT) across the picture, each plucked on every beat (a strum: each string
+// STRING_STRUM of a beat after the one above) and swinging twice in the beat as it dies down, in one standing wave whose
+// number of loops changes with each bar (STRING_MODES, each string a bar on from the one above).
+const STRING_COUNT = 3
+const STRING_STRUM = 0.125
+const STRING_MODES = [1, 2, 3, 2, 4, 3, 5, 2]
+const STRING_SPREAD = 0.7
+const STRING_AMP = 0.55
+// Orbit: one closed line through Copies points (ORBIT_CORNERS) on the circle, point i at i × m of the circle's N-th
+// parts. m steps 1, 2, … N − 1 and back, one step a beat, gliding in the first half of the beat (point 0 stays, point i
+// runs i times as far, so the line tangles) and still for the second, a regular figure: the polygon, then its stars
+// ({7/2}, {7/3} for seven), then the polygon again the other way round. m never reaches N, where every point would land
+// on one spot, a still beam.
+const ORBIT_CORNERS = 7
+const ORBIT_R = 0.95
+// Phyllo stars: the owner's phyllotaxis (PHYLLO_SEEDS, its sweep, its Copies) with a small ✦ on each seed in place of the
+// dot. A star is STAR_R of the field from its centre to a tip, whatever the look's size: 0.06 across, about 1.1°, so with
+// a corner pin that keeps 75 % of a side it is still wider than the engine's still-beam window (0.032), a stroke and never
+// a dot. Below MARK_MIN_SIZE the stars shrink with the picture, like every mark shape (MARK_SHAPES). Seeds closer than a
+// star are drawn once. A star costs the cube its 4·q + 1 points plus about STAR_COST (its four tips held, the blank hop to
+// it, the dwells at its ends), so there are at most STARS_PASS / (4·q + STAR_COST) stars (the outer seeds go first), q at
+// most STAR_QUARTER: more only slow the redraw of something 0.06 across.
+const STAR_R = 0.03
+const STAR_QUARTER = 4
+const STAR_COST = 72
+const STARS_PASS = 1530
+// The scans (2026-12-20, the owner: "i want scanning scenen like in movies like dots scann"): true point dots, drawn as
+// phyllotaxis draws them (the beam resting on each for Points / PHYLLO_HOLD_PER), moving at one steady pace, top to
+// bottom in a pass of SCAN_PASS beats (a bar) and back up in the next. Dot scan: a row of Copies dots (SCAN_DOTS) across
+// the picture. Scan grid: a grid of dots (Copies columns, SCAN_GRID_COLS; SCAN_GRID_ROWS rows) standing still while a
+// thin scan line passes down and up through it, in the second colour when the look has one. Dot cross: a row of dots
+// sweeping down and up and a column sweeping right and left, half a pass out of step, so they cross all over the
+// picture. A row is drawn out on every other dot and back on the rest, so the beam never jumps the whole width back.
+// How many dots fit the cube's pass: phyllochaos's budget (CHAOS_PASS, CHAOS_DOT_COST). Two dots closer on the wall than
+// the engine's still-beam window (0.032 of the field) count as one spot holding both their time, so dots keep SCAN_APART
+// (once sized): a smaller scan has fewer dots. A row needs SCAN_LEAST of them (fewer, each takes a bigger share of the
+// frame, and the engine lets dots play only while each is at most 12 % of it); a row too short for that is drawn as a
+// line, which is never a still beam (at size 0.15, 9 dots were 0.030 apart and read as one spot of 15 %).
+const SCAN_PASS = 4
+const SCAN_REACH = 0.95
+const SCAN_DOTS = 12
+const SCAN_GRID_COLS = 6
+const SCAN_GRID_ROWS = 4
+const SCAN_CROSS_DOTS = 9
+const SCAN_APART = 0.036
+const SCAN_LEAST = 9
+// Dot scan's row turns at SCAN_ROW_TRAVEL, not the edge, and its ends keep as far in from the sides: Displace moves a
+// point up to DISPLACE_REACH / 1.5 (0.2) of the picture's size (laserLook.cjs), and at the edge it pushed part of the row
+// out of the field, where the zone cuts it; the dots left held 12–14 % each for up to 365 ms in a row (size 1, full
+// Displace), a stop. 0.8 + 0.2 stays in. Copies starts at SCAN_DOTS for the same reason: 9 to 11 dots at full size and
+// full Displace + Wobble crowded into 18 % for 175 ms; with 12, never.
+const SCAN_ROW_TRAVEL = 0.8
+// Where the scan is: `reach` (the top, or the left) to −reach over a pass, then back, at one steady pace.
+const scanAt = (beat, reach = SCAN_REACH) => reach * (1 - 2 * triOf(beat, 2 * SCAN_PASS))
+const scanHold = (n) => clamp(Math.round(n / PHYLLO_HOLD_PER), 1, 30)
+const scanMost = (hold) => Math.floor(CHAOS_PASS / (hold + CHAOS_DOT_COST))
+// At most `want` dots along `span` (in the shape's own units), each SCAN_APART from the next once sized.
+const scanApart = (want, span, size) => Math.min(want, Math.floor((span * Math.max(size, 0.001)) / SCAN_APART) + 1)
+const scanSpread = (count, reach = SCAN_REACH) => Array.from({ length: count }, (_, i) => -reach + (2 * reach * i) / (count - 1))
+const outAndBack = (dots) => [...dots.filter((_, i) => i % 2 === 0), ...dots.filter((_, i) => i % 2 === 1).reverse()]
+const restOn = (dots, hold) => dots.map(([x, y]) => Array.from({ length: hold }, () => [x, y]))
+const scanLine = (a, b, n) => along([a, b], clamp(Math.round(n / 4), 24, 240))
 
 // Each builder returns strokes: arrays of [x, y] drawn lit, in a unit circle.
 // A stroke after the first is reached by a blank move.
@@ -1708,6 +1828,132 @@ const STROKES = {
     // all of them at most what keeps the pass inside the cube's (CROSS_PASS).
     // The galloping horse (horsePath): one stride per beat, so the desk's Speed and BPM set the pace.
     horse: (n, { beat = 0 } = {}) => [along(horsePath(((beat % 1) + 1) % 1), Math.min(n, HORSE_MOST))],
+    // Rose (see ROSE_FIGURES): clean Maurer roses, a new one every ROSE_HOLD beats, cut on the beat.
+    rose: (n, { copies = 0, beat = 0, size = 1 } = {}) => {
+        const k = countOf(copies, ROSE_PETALS, 2, 5)
+        const { v, j } = ROSE_FIGURES[k]
+        const at = Math.floor(beat / ROSE_HOLD)
+        const fit = (path) => {
+            const most = ROSE_MOST / (lengthOf(path) * Math.max(size, 0.01))
+            return most < 1 ? path.map(([x, y]) => [x * most, y * most]) : path
+        }
+        const hole = clamp(ROSE_HOLE_FIELD / Math.max(size, 0.01), ROSE_HOLE, 0.5)
+        const figure = (i) => fit(roseFigure(k, v, j[((i % j.length) + j.length) % j.length], hole))
+        const stroke = figure(at)
+        return [along(stroke, pointsFor(n, [stroke], size))]
+    },
+    // Spiro (see SPIRO_LOBES): a circle that grows lobes, cusps, then loops, and back.
+    spiro: (n, { copies = 0, beat = 0, size = 1 } = {}) => {
+        const k = countOf(copies, SPIRO_LOBES, 3, 9)
+        const wheel = 1 / k
+        const pen = SPIRO_PEN * triOf(beat, SPIRO_SWEEP) * wheel
+        const fit = 1 / (1 - wheel + pen)
+        const steps = 120 * k
+        const path = Array.from({ length: steps + 1 }, (_, i) => {
+            const t = (i / steps) * TAU
+            return [((1 - wheel) * Math.cos(t) + pen * Math.cos((k - 1) * t)) * fit, ((1 - wheel) * Math.sin(t) - pen * Math.sin((k - 1) * t)) * fit]
+        })
+        // Upright: the first lobe at the top.
+        const up = Math.PI / 2
+        const upright = path.map(([x, y]) => [x * Math.cos(up) - y * Math.sin(up), x * Math.sin(up) + y * Math.cos(up)])
+        return [along(upright, pointsFor(n, [upright], size))]
+    },
+    // String (see STRING_COUNT): plucked strings in standing waves, a strum on every beat.
+    string: (n, { copies = 0, beat = 0, size = 1 } = {}) => {
+        const count = countOf(copies, STRING_COUNT, 1, 5)
+        const gap = count === 1 ? 2 : (2 * STRING_SPREAD) / count
+        const amp = Math.min(STRING_AMP, 0.6 * gap)
+        const paths = Array.from({ length: count }, (_, i) => {
+            const own = beat - i * STRING_STRUM
+            const f = own - Math.floor(own)
+            const swing = amp * (1 - 0.75 * f) * Math.cos(TAU * 2 * f)
+            const mode = STRING_MODES[(((Math.floor(own / 4) + i) % STRING_MODES.length) + STRING_MODES.length) % STRING_MODES.length]
+            const y0 = count === 1 ? 0 : -bandOf(i, count) * STRING_SPREAD
+            const line = Array.from({ length: 65 }, (_, j) => {
+                const u = j / 64
+                return [-0.95 + 1.9 * u, y0 + swing * Math.sin(mode * Math.PI * u)]
+            })
+            return i % 2 ? line.reverse() : line
+        })
+        return byLength(paths, pointsFor(n, paths, size))
+    },
+    // Orbit (see ORBIT_CORNERS): a polygon stepping through its stars, a step a beat.
+    orbit: (n, { copies = 0, beat = 0, size = 1 } = {}) => {
+        const count = countOf(copies, ORBIT_CORNERS, 3, 9)
+        // 1, 2 … N − 1, … 2: the ping-pong of the whole m, a step a beat.
+        const turn = 2 * (count - 2)
+        const mOf = (b) => {
+            const i = ((b % turn) + turn) % turn
+            return 1 + (i <= count - 2 ? i : turn - i)
+        }
+        const now = Math.floor(beat)
+        const m = mOf(now - 1) + (mOf(now) - mOf(now - 1)) * glideOf(beat)
+        const corners = Array.from({ length: count }, (_, i) => {
+            const a = Math.PI / 2 + (i * m * TAU) / count
+            return [Math.cos(a) * ORBIT_R, Math.sin(a) * ORBIT_R]
+        })
+        const loop = polygon(corners)
+        return [along(loop, pointsFor(n, [loop], size))]
+    },
+    // Dot scan (see SCAN_PASS): a row of dots sweeping down the picture and back up, a bar each way.
+    dotscan: (n, { copies = 0, beat = 0, size = 1 } = {}) => {
+        const hold = scanHold(n)
+        const count = scanApart(Math.min(countOf(copies, SCAN_DOTS, SCAN_DOTS, 20), scanMost(hold)), 2 * SCAN_ROW_TRAVEL, size)
+        const y = scanAt(beat, SCAN_ROW_TRAVEL)
+        if (count < SCAN_LEAST) return [scanLine([-SCAN_ROW_TRAVEL, y], [SCAN_ROW_TRAVEL, y], n)]
+        return restOn(outAndBack(scanSpread(count, SCAN_ROW_TRAVEL).map((x) => [x, y])), hold)
+    },
+    // Scan grid (see SCAN_PASS): a still grid of dots, a thin scan line passing down through it and back up.
+    scangrid: (n, { copies = 0, beat = 0, size = 1 } = {}) => {
+        const hold = scanHold(n)
+        const line = scanLine([-SCAN_REACH, scanAt(beat)], [SCAN_REACH, scanAt(beat)], n)
+        line.second = true
+        // The grid takes what the line leaves of the pass (its points and what its ends cost the guards, CROSS_STROKE),
+        // a column at a time; at a small size, as many rows and columns as stay SCAN_APART.
+        const most = Math.floor((CHAOS_PASS - line.length - CROSS_STROKE) / (hold + CHAOS_DOT_COST))
+        const rows = Math.max(2, scanApart(SCAN_GRID_ROWS, 2 * SCAN_REACH, size))
+        const cols = Math.max(2, Math.min(scanApart(countOf(copies, SCAN_GRID_COLS, 2, 6), 2 * SCAN_REACH, size), Math.floor(most / rows)))
+        const xs = scanSpread(cols)
+        const dots = scanSpread(rows).reverse().flatMap((y, r) => (r % 2 ? [...xs].reverse() : xs).map((x) => [x, y]))
+        return [line, ...restOn(dots, hold)]
+    },
+    // Dot cross (see SCAN_PASS): a row of dots sweeping down and up, a column sweeping right and left, crossing.
+    dotcross: (n, { copies = 0, beat = 0, size = 1 } = {}) => {
+        const hold = scanHold(n)
+        const count = scanApart(Math.min(countOf(copies, SCAN_CROSS_DOTS, SCAN_LEAST, 12), Math.floor(scanMost(hold) / 2)), 2 * SCAN_REACH, size)
+        const y = scanAt(beat)
+        const x = -scanAt(beat + SCAN_PASS / 2)
+        if (count < SCAN_LEAST) return [scanLine([-SCAN_REACH, y], [SCAN_REACH, y], n), scanLine([x, SCAN_REACH], [x, -SCAN_REACH], n)]
+        const spread = scanSpread(count)
+        return restOn([...outAndBack(spread.map((u) => [u, y])), ...outAndBack(spread.map((v) => [x, -v]))], hold)
+    },
+    // Phyllo stars (see STAR_R): the phyllotaxis seeds, each a small ✦, nearest first.
+    phyllostars: (n, { copies = 0, beat = 0, size = 1 } = {}) => {
+        const fold = phylloFold(copies)
+        const angle = phylloAngle(beat)
+        const r = STAR_R / Math.max(size, MARK_MIN_SIZE)
+        const copiesOf = ([x, y]) => (fold === 1 ? [[x, y]] : fold === 2 ? [[x, y], [-x, -y]] : [[x, y], [-x, -y], [x, -y], [-x, y]])
+        const near = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < r
+        const q = clamp(Math.floor(n / (4 * PHYLLO_SEEDS * fold)), 3, STAR_QUARTER)
+        const most = Math.floor(STARS_PASS / (4 * q + STAR_COST))
+        let seeds = []
+        for (let i = 0; i < PHYLLO_SEEDS; i += 1) {
+            const seed = []
+            for (const p of copiesOf(phylloSeed(i, angle, 1 - r))) if (![...seeds, ...seed].some((s) => near(p, s))) seed.push(p)
+            if (seeds.length + seed.length > most) break
+            seeds = seeds.concat(seed)
+        }
+        const out = []
+        let last = seeds.shift()
+        out.push(sparkleMark(last[0], last[1], r, q))
+        while (seeds.length) {
+            let best = 0
+            for (let i = 1; i < seeds.length; i += 1) if (Math.hypot(seeds[i][0] - last[0], seeds[i][1] - last[1]) < Math.hypot(seeds[best][0] - last[0], seeds[best][1] - last[1])) best = i
+            last = seeds.splice(best, 1)[0]
+            out.push(sparkleMark(last[0], last[1], r, q))
+        }
+        return out
+    },
     crossgrid: (n, { copies = 0, beat = 0, size = 1 } = {}) => {
         const count = countOf(copies, 4, 1, 4)
         const glide = (i) => 1.9 * (((((i + beat) / count) % 1) + 1) % 1)

@@ -1384,3 +1384,96 @@ describe('horse: a galloping horse, one outline, a stride a beat (2026-11-07, th
         expect(Math.min(...f.map((p) => p[0]))).toBeLessThan(-0.75)
     })
 })
+
+describe('the 2026-12-20 line scenes: rose, spiro, string, orbit, phyllostars ("i need more stuff [like] that", "phyllotaxis that much small but starss")', () => {
+    const NEW = ['rose', 'spiro', 'string', 'orbit', 'phyllostars']
+    const frame = (shape, beat, more = {}) => generateShape({ shape, size: 0.6, points: 600, beat, colour: '#ffffff', ...more })
+    const isLit = (p) => p[2] > 0 || p[3] > 0 || p[4] > 0
+    it('come after horse, in the twin too', () => {
+        expect(LASER_SHAPES.slice(64, 70)).toEqual(['horse', ...NEW])
+        expect(LASER_SHAPES.slice(70)).toEqual(['dotscan', 'scangrid', 'dotcross'])
+        for (const shape of NEW) expect(twin.LASER_SHAPES).toContain(shape)
+    })
+    it('stay inside the field and the frame, with light in every frame, at every half beat over 40 beats', () => {
+        for (const shape of NEW) {
+            for (let beat = 0; beat < 40; beat += 0.5) {
+                for (const points of [120, 1992]) {
+                    const f = frame(shape, beat, { points, size: 1 })
+                    const label = `${shape} ${points} beat ${beat}`
+                    expect(f.length, label).toBeLessThanOrEqual(FRAME_MAX_POINTS)
+                    expect(f.some(isLit), label).toBe(true)
+                    expect(Math.max(...f.map((p) => Math.max(Math.abs(p[0]), Math.abs(p[1])))), label).toBeLessThanOrEqual(1)
+                }
+            }
+        }
+    })
+    it('the four line scenes are lines: at most LINE_MOST_POINTS (1300) points, whatever Points asks', () => {
+        for (const shape of ['rose', 'spiro', 'string', 'orbit']) {
+            for (let beat = 0; beat < 32; beat += 0.5) expect(frame(shape, beat, { points: 1992, size: 1 }).filter(isLit).length, `${shape} ${beat}`).toBeLessThanOrEqual(1300)
+        }
+    })
+    it('move on the beat: rose cuts to a new figure every two beats and holds it; orbit glides in the first half of a beat and holds in the second', () => {
+        expect(frame('rose', 0.5)).toEqual(frame('rose', 1.5))
+        expect(frame('rose', 2.5)).not.toEqual(frame('rose', 0.5))
+        expect(frame('orbit', 1.6)).toEqual(frame('orbit', 1.9))
+        expect(frame('orbit', 1.1)).not.toEqual(frame('orbit', 1.3))
+        expect(frame('orbit', 2.75)).not.toEqual(frame('orbit', 1.75))
+        expect(frame('spiro', 4)).not.toEqual(frame('spiro', 12))
+        expect(frame('string', 0.1)).not.toEqual(frame('string', 0.4))
+        expect(frame('phyllostars', 0)).not.toEqual(frame('phyllostars', 10))
+    })
+    it('Copies sets the petals, lobes, strings and corners', () => {
+        for (const shape of ['rose', 'spiro', 'string', 'orbit']) expect(frame(shape, 0.75, { copies: 3 }), shape).not.toEqual(frame(shape, 0.75, { copies: 5 }))
+        // string: one lit stroke per string.
+        const strokes = (f) => f.reduce((n, p, i) => n + (isLit(p) && (i === 0 || !isLit(f[i - 1])) ? 1 : 0), 0)
+        expect(strokes(frame('string', 0.5, { copies: 1 }))).toBe(1)
+        expect(strokes(frame('string', 0.5, { copies: 4 }))).toBe(4)
+    })
+    it('the scans are dots that sweep at one steady pace: top at beat 0, bottom at beat 4, top again at 8', () => {
+        const isDot = (s) => s.every((p) => p[0] === s[0][0] && p[1] === s[0][1])
+        const strokes = (f) => {
+            const out = []
+            for (let i = 0; i < f.length; i += 1) if (isLit(f[i])) (i > 0 && isLit(f[i - 1]) ? out[out.length - 1] : out[out.push([]) - 1]).push(f[i])
+            return out
+        }
+        const rowY = (beat) => Math.max(...frame('dotscan', beat, { size: 1 }).filter(isLit).map((p) => p[1]))
+        expect(rowY(0)).toBeGreaterThan(0.75) // SCAN_ROW_TRAVEL 0.8
+        expect(rowY(4)).toBeLessThan(-0.75)
+        expect(rowY(8)).toBeCloseTo(rowY(0), 6)
+        expect(rowY(1) - rowY(2)).toBeCloseTo(rowY(2) - rowY(3), 6)
+        const dots = strokes(frame('dotscan', 1, { size: 1 }))
+        expect(dots.length).toBe(12)
+        expect(dots.every(isDot)).toBe(true)
+        expect(strokes(frame('dotscan', 1, { size: 1, copies: 20 })).length).toBe(20)
+        expect(strokes(frame('dotcross', 1, { size: 1 })).length).toBe(18)
+        // Too small to keep 9 dots apart: the row is a line (one stroke), never a still spot.
+        const tiny = strokes(frame('dotscan', 1, { size: 0.1 }))
+        expect(tiny.length).toBe(1)
+        expect(tiny[0].length).toBeGreaterThan(20)
+        // The grid: still dots, one line (in the second colour) that moves.
+        const grid = (beat) => strokes(generateShape({ shape: 'scangrid', size: 1, points: 600, beat, colour: '#ffffff', colour2: '#ff0000' }))
+        const [line, ...gridDots] = grid(1)
+        expect(gridDots.length).toBe(24) // Copies 6 (the default) × 4 rows, at Points 600
+        expect(gridDots.every(isDot)).toBe(true)
+        expect(line[0][2]).toBeGreaterThan(0.9)
+        expect(line[0][3]).toBeLessThan(0.1)
+        expect(grid(3).slice(1)).toEqual(gridDots)
+        expect(grid(3)[0][0][1]).not.toBeCloseTo(line[0][1], 3)
+    })
+    it('phyllostars: a small star on each seed, the same size at every look size from MARK_MIN_SIZE up', () => {
+        const strokes = (f) => {
+            const out = []
+            for (let i = 0; i < f.length; i += 1) if (isLit(f[i])) (i > 0 && isLit(f[i - 1]) ? out[out.length - 1] : out[out.push([]) - 1]).push(f[i])
+            return out
+        }
+        for (const size of [1, 0.5, 0.2]) {
+            const stars = strokes(frame('phyllostars', 3, { size }))
+            expect(stars.length, `size ${size}`).toBeGreaterThan(8)
+            for (const s of stars) {
+                const w = Math.max(...s.map((p) => p[0])) - Math.min(...s.map((p) => p[0]))
+                expect(w, `size ${size}`).toBeGreaterThan(0.05)
+                expect(w, `size ${size}`).toBeLessThan(0.07)
+            }
+        }
+    })
+})

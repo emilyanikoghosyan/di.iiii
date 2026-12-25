@@ -470,7 +470,14 @@ describe('the desk on the real engine (sim: no addresses, nothing sent)', () => 
             desk.go(look.id)
             const frames = engine.frames()
             expect(frames.armed).toBe(false)
-            const pts = frames.byCube['cube-1']
+            let pts = frames.byCube['cube-1']
+            // Dot scan's row crosses the whole picture (2026-12-20), and this engine keeps the top half (the default zone):
+            // the row is out of it for half of each pass, so it gets up to a pass to come back in.
+            for (let wait = 0; look.shape === 'dotscan' && !pts?.some(isLit) && wait < 2000; wait += 250) {
+                t.now += 250
+                desk.tick()
+                pts = engine.frames().byCube['cube-1']
+            }
             expect(pts?.some(isLit), look.id).toBe(true)
             for (const p of pts) if (isLit(p)) expect(p[1], look.id).toBeGreaterThanOrEqual(0)
             expect(engine.state().cubes.find((c) => c.id === 'cube-1').claimedBy).toBe(OUT)

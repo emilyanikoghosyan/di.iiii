@@ -335,7 +335,20 @@ const SEED_LOOKS = [
     // centred (height 0), so the point starts at the very top of the picture. Points 600 = Phyllotaxis's dots, 27 at the peak.
     { id: 'phyllochaos', name: 'Phyllo chaos', shape: 'phyllochaos', colour: '#0090ff', size: 0.8, height: 0, points: 600 },
     // 2026-11-07, the REA show: "can you generate horse run animation in laser deck". Lava orange, one stride a beat.
-    { id: 'horse', name: 'Horse', shape: 'horse', colour: '#ff4000', size: 0.9, height: 0, points: 900 }
+    { id: 'horse', name: 'Horse', shape: 'horse', colour: '#ff4000', size: 0.9, height: 0, points: 900 },
+    // 2026-12-20, the owner (playing Phyllotaxis lines): "lines scene is good my setup is very abstarct i need more stuff
+    // [like] that … and also can u write scene of phyllotaxis that much small but starss". Four abstract line scenes at
+    // Phyllotaxis lines' size, and its phyllotaxis in small stars at Phyllotaxis's.
+    { id: 'rose', name: 'Rose', shape: 'rose', colour: '#0090ff', size: 0.6, points: 600 },
+    { id: 'spiro', name: 'Spiro', shape: 'spiro', colour: '#ff2040', size: 0.6, points: 600 },
+    { id: 'string', name: 'String', shape: 'string', colour: '#ffffff', size: 0.6, points: 600 },
+    { id: 'orbit', name: 'Orbit', shape: 'orbit', colour: '#ffffff', size: 0.6, points: 600 },
+    { id: 'phyllostars', name: 'Phyllo stars', shape: 'phyllostars', colour: '#ffffff', size: 0.8, points: 600 },
+    // The same evening: "i want scanning scenen like in movies like dots scann". Centred (height 0), so the scan crosses
+    // the whole picture; red dots, and for the grid white dots under a red scan line (its second colour).
+    { id: 'dotscan', name: 'Dot scan', shape: 'dotscan', colour: '#ff0020', size: 0.8, height: 0, points: 600 },
+    { id: 'scangrid', name: 'Scan grid', shape: 'scangrid', colour: '#ffffff', colour2: '#ff0020', size: 0.8, height: 0, points: 600 },
+    { id: 'dotcross', name: 'Dot cross', shape: 'dotcross', colour: '#ff0020', size: 0.8, height: 0, points: 600 }
 ].map((look) => normaliseLook(look))
 // The seed looks a bank saved before `seeded` was kept (2026-10-29 evening) had been offered: the first fourteen.
 const FIRST_SEEDS = ['ring', 'star', 'fan', 'wave', 'triangle', 'square', 'spiral', 'scan', 'galaxy', 'sunflower', 'noisy', 'grid', 'td-cycle', 'pairs']

@@ -656,6 +656,132 @@ describe('the Laser node\'s shapes, as the guards draw them, still pass the stil
             expect(longest, `size ${size}`).toBeLessThan(180)
         }
     })
+    // 2026-12-20: the line scenes rose, spiro, string, orbit and phyllostars ("i need more stuff [like] that", "phyllotaxis
+    // that much small but starss"). Each held over its loop (every quarter beat; every eighth at the small sizes, where a
+    // line is nearest a still beam), at its smallest, default and largest Copies, Points 120 and 1992, sizes 1, 0.6, 0.1 and
+    // 0.05 (phyllostars from MARK_MIN_SIZE: below it its stars are dots, as every mark shape's), through the whole field
+    // (her cubes' zone) at 35 kpps: never still, never over the real cube's 2333-point pass, never half the frame in one
+    // window. Then through the desk's own look at 1992 points and full Displace + Wobble (lookPointsAt's t is in ms). The
+    // full sweep (every eighth of a beat, Points 600 too, sizes 0.8 and 0.3 too) was measured once, with the same result. Small dense lines used to break both: 1992 points along a line 0.05 across land on
+    // the frame's 4-decimal staircase, every stair a held corner (5916 sent); and full bends took 1992 points to 2564. Hence
+    // LINE_LEAST_STEP and LINE_MOST_POINTS 1300. Measured: plain at most 1588 (string ×5, 1992, size 1), worst window 48.3 %
+    // (phyllostars at 0.05, which the test leaves out) and 37.8 % elsewhere (rose ×3 at 0.05); bent at most 2227 (rose ×4).
+    it('rose, spiro, string, orbit and phyllostars as sent are never still and always fit the real cube\'s pass, plain and fully bent', () => {
+        expect(LASER_SHAPES.slice(65, 70)).toEqual(['rose', 'spiro', 'string', 'orbit', 'phyllostars'])
+        const { lookPointsAt } = require('../../../shared/laserLook.cjs')
+        const { normaliseLook } = require('./laserDesk')
+        const plan = at(35000)
+        const zone = normaliseZone({ xMin: -1, xMax: 1, yMin: -1, yMax: 1 })
+        const sent = (raw) => g.optimisePath(applyZone(flattenLaserPaths(raw, { budget: null }).points, zone).points, plan).points
+        const SHAPES = {
+            rose: { loop: 12, copies: [2, 3, 5] },
+            spiro: { loop: 32, copies: [3, 5, 9] },
+            string: { loop: 32, copies: [1, 3, 5] },
+            orbit: { loop: 14, copies: [3, 7, 9] },
+            phyllostars: { loop: 40, copies: [1, 2, 4] },
+        }
+        const most = { plain: 0, bent: 0 }
+        let worst = 0
+        for (const [shape, { loop, copies: copiesList }] of Object.entries(SHAPES)) {
+            const sizes = shape === 'phyllostars' ? [1, 0.6, 0.15] : [1, 0.6, 0.1, 0.05]
+            for (const copies of copiesList) {
+                for (const points of [120, 1992]) {
+                    for (const size of sizes) {
+                        for (let beat = 0; beat < loop; beat += size < 0.2 ? 0.125 : 0.25) {
+                            const frame = sent(generateShape({ shape, size, height: 0, points, copies, beat, colour: '#ffffff' }))
+                            const label = `${shape} ×${copies} ${points} size ${size} beat ${beat}`
+                            expect(stillBeams(frame), label).toEqual([])
+                            expect(frame.length, label).toBeLessThanOrEqual(2333)
+                            most.plain = Math.max(most.plain, frame.length)
+                            worst = Math.max(worst, dwellSpots(frame, { minShare: 0 })[0].share)
+                        }
+                    }
+                }
+            }
+            for (const copies of copiesList) {
+                for (const points of [1992]) {
+                    for (const size of [1, shape === 'phyllostars' ? 0.15 : 0.1]) {
+                        const look = normaliseLook({ shape, colour: '#ffffff', size, height: 0, x: 0, points, copies, displace: 1, wobble: 1 })
+                        for (let t = 0; t < loop * 500; t += 250) {
+                            const frame = sent(lookPointsAt(look, { t, clock: { bpm: 120, zero: 0 } }))
+                            const label = `${shape} bent ×${copies} ${points} size ${size} t ${t}`
+                            expect(stillBeams(frame), label).toEqual([])
+                            expect(frame.length, label).toBeLessThanOrEqual(2333)
+                            most.bent = Math.max(most.bent, frame.length)
+                        }
+                    }
+                }
+            }
+        }
+        expect(most.plain).toBeLessThan(1700)
+        expect(worst).toBeLessThan(0.45)
+        expect(most.bent).toBeLessThan(2300)
+    })
+    // 2026-12-20: the scans ("i want scanning scenen like in movies like dots scann"): dotscan, scangrid and dotcross, true
+    // point dots as phyllotaxis draws them. Held at every 1/16 beat over two passes (8 beats) at their smallest, default and
+    // largest Copies, Points 100, 600 and 1500 and sizes 1, 0.6, 0.3, 0.1 and 0.05 (a row too short to keep its dots apart
+    // is drawn as a line), through the whole field (her cubes' zone) at 35 kpps: the frame as posted and as the guards send
+    // it is always one the engine lets play with laser.json "dots" (two or more dots, each at most 12 %), never over the
+    // real cube's 2333-point pass. Then the desk's look at full Displace, full Wobble and both, every 25 ms over two passes:
+    // the engine stops a cube only after GUARD.STILL_HOLD_MS (200 ms) of still frames in a row, and Displace can push a few
+    // of dotscan's end dots out of the field for a moment (the zone cuts them, and the rest hold just over 12 %): measured
+    // every 5 ms, at most 45 ms in a row (size 1, Points 1500). Measured plain: at most 1858 points (scangrid, Points 600),
+    // the biggest dot 6.2 %; bent at most 2021 (scangrid). Dot scan keeps 12 dots or more at full size and turns 0.8 in from
+    // the edges: at the edge, or with 9 to 11 dots, full bends held 14–18 % for 175–365 ms in a row, a stop.
+    it('the scans as sent are never a still beam the engine stops and always fit the real cube\'s pass, plain and bent', () => {
+        expect(LASER_SHAPES.slice(70, 73)).toEqual(['dotscan', 'scangrid', 'dotcross'])
+        const { lookPointsAt } = require('../../../shared/laserLook.cjs')
+        const { normaliseLook } = require('./laserDesk')
+        const plan = at(35000)
+        const zone = normaliseZone({ xMin: -1, xMax: 1, yMin: -1, yMax: 1 })
+        const posted = (raw) => applyZone(flattenLaserPaths(raw, { budget: null }).points, zone).points
+        const sent = (raw) => g.optimisePath(posted(raw), plan).points
+        const COPIES = { dotscan: [12, 16, 20], scangrid: [2, 6], dotcross: [9, 12] }
+        let most = 0
+        let biggest = 0
+        let bentMost = 0
+        for (const [shape, copiesList] of Object.entries(COPIES)) {
+            for (const copies of copiesList) {
+                for (const points of [100, 600, 1500]) {
+                    for (const size of [1, 0.6, 0.3, 0.1, 0.05]) {
+                        for (let beat = 0; beat < 8; beat += 1 / 16) {
+                            const raw = generateShape({ shape, size, height: 0, points, copies, beat, colour: '#ffffff', colour2: '#ff0020' })
+                            const frame = sent(raw)
+                            const label = `${shape} ×${copies} ${points} size ${size} beat ${beat}`
+                            const still = stillBeams(frame)
+                            expect(okDots(still), label).toBe(true)
+                            expect(okDots(stillBeams(posted(raw))), `${label} posted`).toBe(true)
+                            expect(okDots(stillBeams(applyZone(raw, zone).points)), `${label} raw`).toBe(true)
+                            expect(frame.length, label).toBeLessThanOrEqual(2333)
+                            most = Math.max(most, frame.length)
+                            biggest = Math.max(biggest, ...still.map((x) => x.share), 0)
+                        }
+                    }
+                }
+            }
+            for (const copies of copiesList) {
+                for (const bend of [{ displace: 1 }, { wobble: 1 }, { displace: 1, wobble: 1 }]) {
+                    for (const size of [1, 0.4]) {
+                        const look = normaliseLook({ shape, colour: '#ffffff', colour2: '#ff0020', size, height: 0, x: 0, points: 1500, copies, ...bend })
+                        let run = 0
+                        let longest = 0
+                        for (let t = 0; t < 4000; t += 25) {
+                            const raw = lookPointsAt(look, { t, clock: { bpm: 120, zero: 0 } })
+                            const frame = sent(raw)
+                            run = okDots(stillBeams(frame)) && okDots(stillBeams(posted(raw))) ? 0 : run + 25
+                            longest = Math.max(longest, run)
+                            expect(frame.length, `${shape} ×${copies} ${JSON.stringify(bend)} ${size} t ${t}`).toBeLessThanOrEqual(2333)
+                            bentMost = Math.max(bentMost, frame.length)
+                        }
+                        expect(longest, `${shape} ×${copies} ${JSON.stringify(bend)} ${size}`).toBeLessThan(100)
+                    }
+                }
+            }
+        }
+        expect(most).toBeLessThan(1950)
+        expect(biggest).toBeLessThan(0.08)
+        expect(bentMost).toBeLessThan(2150)
+    })
     // 2026-11-01: point, one dot alone in the middle. All the frame is in it, so it is the shape nearest the 50 % stop: held
     // under 40 % at every point count, at 30 and 35 kpps, plain and through a corner pin like the owner's.
     it('point is never still and never puts 40 % in one window, at any size from 0.05, any points, plain or pinned', () => {
@@ -884,7 +1010,7 @@ describe('round 2: the review\'s findings (reproduced first with the reviewer\'s
         const parsed = proto.parseFullInfo(infoAnswer(info))
         expect(parsed).toMatchObject({ dacRate: 35000, maxDacRate: 35000, rxBufferSize: 6000, rxBufferFree: 6000 })
         expect(g.frameBudget(parsed.dacRate, parsed.rxBufferSize)).toBe(2333)
-        expect(LASER_SHAPES.length).toBe(65)
+        expect(LASER_SHAPES.length).toBe(73)
         for (const shape of LASER_SHAPES) {
             const rig = armed(ONE, info)
             rig.engine.setFrame('all', generateShape({ shape, size: 0.5, height: 0.5, points: 1992 }))
