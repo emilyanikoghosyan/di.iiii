@@ -18442,7 +18442,7 @@ breakage; only `dev` can.
 
 The toybox fit the camera so nothing was ever cropped, and on a portrait phone
 that meant the width binding at 94% while the height reached 35%. Measured on
-Gor's real room at every bearing from 0 to 180 and every elevation from 18 to
+A child's real room at every bearing from 0 to 180 and every elevation from 18 to
 42: the leftover two-thirds is geometry, not arithmetic anyone got wrong.
 
 What was wrong was where it went. Centring the content splits it evenly, and the

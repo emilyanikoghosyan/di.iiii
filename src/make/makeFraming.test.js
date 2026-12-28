@@ -6,7 +6,7 @@ const DEG = Math.PI / 180
 const PHONE = 390 / 674
 const LAPTOP = 1280 / 700
 
-// Gor's actual room, as the camp scaffold leaves it: a name at the back, a
+// A child's actual room, as the camp scaffold leaves it: a name at the back, a
 // picture standing under it, a cube in the middle and two blocks in front.
 const room = () => ({
     projectMeta: { id: 'team-3', spaceId: 'camp', title: 'ԱՆՈՒՆ · Name' },

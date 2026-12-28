@@ -339,7 +339,7 @@ export const distanceForItems = (items, target, aspect, bearing = 0, elevation =
 // A camp room is about five metres across, four deep and two tall; a portrait
 // phone is 0.58 as wide as it is tall. Fit that room without cutting anything
 // and the WIDTH binds at about 94% while the height reaches 35%, and no lens,
-// elevation or margin changes that — measured on Gor's actual room, at every
+// elevation or margin changes that — measured on a child's actual room, at every
 // bearing from 0 to 180 and at elevations from 18 to 42 degrees. The two-thirds
 // of the screen that is left over is not a bug to be solved. It is a choice
 // about WHERE it goes.

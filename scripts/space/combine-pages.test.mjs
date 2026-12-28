@@ -122,12 +122,17 @@ describe('repointAssets', () => {
     const other = `/serverXR/api/projects/orange-room/assets/${H1}`
     expect(repointAssets(`x ${other} y`, 'elevation', 'the-yard')).toEqual({ html: `x ${other} y`, hashes: [] })
   })
-  it('sees every asset the repo page spaces/dilijan/aren/yard.html names, so a combine copies them all', () => {
+  it('sees every asset a page kept in a file names, so a combine copies them all', () => {
     // An asset URL built as PREFIX + hash is invisible to repointAssets: the combine would neither check nor copy it.
-    const html = fs.readFileSync(path.join(here, '../../spaces/dilijan/aren/yard.html'), 'utf8')
-    const named = new Set(html.match(/[0-9a-f]{64}/g))
-    expect(named.size).toBe(5) // cloud, fragment pack, yard mesh, the photos of main and wall_mid (main since N1131)
-    expect(repointAssets(html, 'the-yard', 'the-yard').hashes.sort()).toEqual([...named].sort())
+    // So a page names each asset whole, as this one does (a cloud, a pack, a mesh, two photos).
+    const ids = ['1', '2', '3', '4', '5'].map((c) => c.repeat(64))
+    const url = (id) => `/serverXR/api/projects/the-yard/assets/${id}`
+    const html = `<html><body><img src="${url(ids[3])}"><script>const CLOUD = '${url(ids[0])}'
+const PACK = "https://diiii.xyz${url(ids[1])}"; fetch(\`${url(ids[2])}\`)
+const PHOTO = { main: '${url(ids[4])}' }</script></body></html>`
+    expect(repointAssets(html, 'the-yard', 'the-yard').hashes.sort()).toEqual(ids)
+    const built = `<script>const A = '/serverXR/api/projects/the-yard/assets/'; fetch(A + '${ids[0]}')</script>`
+    expect(repointAssets(built, 'the-yard', 'the-yard').hashes).toEqual([])
   })
 })
 
@@ -150,7 +155,7 @@ describe('buildCombinedPage', () => {
   const pages = [{ label: 'AirCanvas', html: airHtml }, { label: 'Բակը · Yard', html: yardHtml }, { label: '<b>Wall</b>', html: wallHtml }]
 
   it('one tab per page, the pages kept whole, labels escaped', () => {
-    const html = buildCombinedPage({ title: 'Արեն · Aren', pages })
+    const html = buildCombinedPage({ title: 'Տեսք · View', pages })
     expect(isCombined(html)).toBe(true)
     expect(html).toContain(MARK)
     expect(html.match(/<button /g)).toHaveLength(3)
@@ -248,7 +253,7 @@ describe('combine-pages.mjs against a fake serverXR', () => {
 
   it('--apply combines the pages, copies the wall asset, repoints links, keeps the document and writes a backup', async () => {
     const backup = path.join(tmp, 'backup.json')
-    const r = await run(argv(['--apply', '--backup', backup, '--title', 'Արեն · Aren']))
+    const r = await run(argv(['--apply', '--backup', backup, '--title', 'Տեսք · View']))
     expect(r.code).toBe(0)
     const doc = api.docs['the-yard']
     const combined = doc.presentationState.codeHtml
@@ -352,10 +357,10 @@ describe('combine-pages.mjs against a fake serverXR', () => {
 
   it('a tab can be a page kept in the repo: read relative to the spec, its assets checked on the target, its links repointed', async () => {
     const one = `<html><body>${back('/camp/worlds')}<script>fetch("/serverXR/api/projects/the-yard/assets/${H1}")</script>one view</body></html>`
-    fs.mkdirSync(path.join(tmp, 'aren'))
-    fs.writeFileSync(path.join(tmp, 'aren', 'one.html'), one)
+    fs.mkdirSync(path.join(tmp, 'pages'))
+    fs.writeFileSync(path.join(tmp, 'pages', 'one.html'), one)
     const spec = path.join(tmp, 'spec.json')
-    fs.writeFileSync(spec, JSON.stringify({ into: 'the-yard', tabs: [{ label: 'AirCanvas', id: 'aircanvas' }, { label: 'Yard · Wall', file: 'aren/one.html' }], relink: { '/camp/worlds': '/camp#works' } }))
+    fs.writeFileSync(spec, JSON.stringify({ into: 'the-yard', tabs: [{ label: 'AirCanvas', id: 'aircanvas' }, { label: 'Yard · Wall', file: 'pages/one.html' }], relink: { '/camp/worlds': '/camp#works' } }))
     const r = await run(['--api', api.url, '--spec', spec, '--apply', '--backup', path.join(tmp, 'b.json')])
     expect(r.code).toBe(0)
     expect(pagesIn(api.docs['the-yard'].presentationState.codeHtml)).toEqual([airHtml, relinkHtml(one, '/camp/worlds', '/camp#works').html])

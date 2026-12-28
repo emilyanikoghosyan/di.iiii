@@ -78,7 +78,7 @@ docs-ux-s13c-core-words-hy-ru.md
 docs-vocab-app-game.md
 docs-wiki-changes-2026-10-20.md
 docs-xr-production-cycle-2026-10-07.md
-feat-aren-yard-looks.md
+feat-camp-yard-looks.md
 feat-continue-guard-2026-11-02.md
 feat-desk-switch-2026-10-31.md
 feat-di-games-followups.md
@@ -86,7 +86,7 @@ feat-di-games-plugin.md
 feat-di-name-2026-10-28.md
 feat-di-open-to-2026-11-01.md
 feat-di-share-2026-10-28.md
-feat-dilijan-aren-one-view.md
+feat-dilijan-yard-one-view.md
 feat-dilijan-building.md
 feat-sample-camp-name.md
 feat-dilijan-front.md

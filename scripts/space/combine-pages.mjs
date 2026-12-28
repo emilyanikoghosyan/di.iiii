@@ -12,7 +12,7 @@
 //        [--start N] [--link "Label=/space/project"] [--relink "/old=/new"] [--assets-from API] [--keep-as ID] [--apply] [--backup FILE]
 //   node scripts/space/combine-pages.mjs --api URL --undo BACKUP.json [--apply]
 // SPEC.json: { into, title, start, keepAs, keepTitle, tabs: [{ label, id, key } | { label, file, assetsOf, key }] (key: the ?tab= name), links: [{ label, href }],
-//   relink: { "/old": "/new" } } (the Dilijan one: spaces/dilijan/combine-aren.json). Flags override the spec.
+//   relink: { "/old": "/new" } }. Flags override the spec.
 //   `file` is read relative to the spec; `assetsOf` names the project whose assets the file's URLs name (default: into).
 // --assets-from: read a page's assets from ANOTHER api when this one does not have them yet (e.g. a scratch stack
 //   that holds the originals, while --api is the server being changed). DI_TOKEN is the bearer for --api and goes
